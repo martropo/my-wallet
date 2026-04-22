@@ -1,0 +1,563 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <meta name="theme-color" content="#0A0A0F" />
+  <meta name="mobile-web-app-capable" content="yes" />
+  <meta name="apple-mobile-web-app-capable" content="yes" />
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
+  <meta name="apple-mobile-web-app-title" content="Wallet" />
+  <title>Voice Expense Tracker</title>
+  <link rel="manifest" href="manifest.json" />
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link href="https://fonts.googleapis.com/css2?family=DM+Sans:wght@400;600;700;800&display=swap" rel="stylesheet" />
+  <style>
+    *, *::before, *::after { box-sizing: border-box; -webkit-tap-highlight-color: transparent; margin: 0; padding: 0; }
+    html, body { height: 100%; overflow: hidden; background: #0A0A0F; }
+    body { font-family: 'DM Sans', 'Segoe UI', sans-serif; color: #F0EEF8; overscroll-behavior: none; }
+    ::-webkit-scrollbar { display: none; }
+
+    #app { height: 100dvh; display: flex; flex-direction: column; max-width: 480px; margin: 0 auto; position: relative; overflow: hidden; }
+
+    /* Orbs */
+    .orb { position: fixed; border-radius: 50%; pointer-events: none; z-index: 0; }
+    .orb1 { top: -80px; right: -60px; width: 280px; height: 280px; background: radial-gradient(circle, rgba(139,92,246,0.18) 0%, transparent 70%); }
+    .orb2 { bottom: 80px; left: -80px; width: 220px; height: 220px; background: radial-gradient(circle, rgba(16,185,129,0.12) 0%, transparent 70%); }
+
+    /* Header */
+    .header { padding: env(safe-area-inset-top, 44px) 24px 16px; position: relative; z-index: 1; padding-top: max(env(safe-area-inset-top, 16px), 44px); }
+    .header-row { display: flex; justify-content: space-between; align-items: center; }
+    .header-label { font-size: 11px; letter-spacing: 3px; color: #7C6FCD; text-transform: uppercase; margin-bottom: 4px; }
+    .header-title { font-size: 26px; font-weight: 800; letter-spacing: -0.5px; }
+    .header-icon { width: 44px; height: 44px; border-radius: 14px; background: linear-gradient(135deg, #7C6FCD, #4ECDC4); display: flex; align-items: center; justify-content: center; font-size: 20px; flex-shrink: 0; }
+    .save-badge { font-size: 10px; letter-spacing: 0.3px; padding: 3px 8px; border-radius: 99px; margin-top: 4px; transition: all 0.3s; }
+    .save-badge.saving { background: rgba(255,255,255,0.08); color: #9CA3AF; border: 1px solid rgba(255,255,255,0.1); }
+    .save-badge.saved { background: rgba(152,216,200,0.15); color: #98D8C8; border: 1px solid rgba(152,216,200,0.3); }
+    .save-badge.error { background: rgba(239,68,68,0.15); color: #EF4444; border: 1px solid rgba(239,68,68,0.3); }
+    .save-badge.hidden { opacity: 0; pointer-events: none; }
+
+    /* Balance Card */
+    .balance-card { margin: 0 16px 16px; border-radius: 24px; padding: 20px 20px 16px; background: linear-gradient(135deg, #1E1B4B 0%, #312E81 50%, #1E1B4B 100%); border: 1px solid rgba(139,92,246,0.3); box-shadow: 0 8px 40px rgba(139,92,246,0.2); position: relative; z-index: 1; flex-shrink: 0; }
+    .balance-label { font-size: 11px; color: #A5B4FC; letter-spacing: 2px; text-transform: uppercase; margin-bottom: 6px; }
+    .balance-amount { font-size: 38px; font-weight: 800; letter-spacing: -1px; }
+    .balance-amount.positive { color: #98D8C8; }
+    .balance-amount.negative { color: #FF6B6B; }
+    .balance-row { display: flex; gap: 12px; margin-top: 16px; }
+    .balance-box { flex: 1; background: rgba(255,255,255,0.06); border-radius: 14px; padding: 10px 12px; }
+    .balance-box-label { font-size: 10px; margin-bottom: 3px; letter-spacing: 1px; }
+    .income-label { color: #98D8C8; }
+    .expense-label { color: #FF6B6B; }
+    .balance-box-value { font-size: 17px; font-weight: 700; }
+
+    /* Voice Area */
+    .voice-area { display: flex; flex-direction: column; align-items: center; padding: 8px 20px 16px; position: relative; z-index: 1; flex-shrink: 0; }
+    .ai-bubble { background: rgba(255,255,255,0.05); border: 1px solid rgba(255,255,255,0.08); border-radius: 16px; padding: 12px 16px; width: 100%; text-align: center; font-size: 13px; color: #C4B5FD; line-height: 1.5; min-height: 46px; margin-bottom: 18px; transition: all 0.3s; display: flex; align-items: center; justify-content: center; }
+    .mic-wrap { position: relative; display: flex; align-items: center; justify-content: center; width: 80px; height: 80px; }
+    .pulse-ring { position: absolute; border-radius: 50%; border: 2px solid rgba(139,92,246,0.4); animation: pulseRing 1s ease-out infinite; pointer-events: none; }
+    @keyframes pulseRing { 0% { transform: scale(0.9); opacity: 0.8; } 100% { transform: scale(1.6); opacity: 0; } }
+    .mic-btn { width: 80px; height: 80px; border-radius: 50%; border: none; cursor: pointer; font-size: 28px; display: flex; align-items: center; justify-content: center; transition: all 0.2s; position: relative; z-index: 1; outline: none; -webkit-appearance: none; user-select: none; }
+    .mic-btn.idle { background: linear-gradient(135deg, #7C3AED, #4F46E5); box-shadow: 0 0 30px rgba(124,58,237,0.5), 0 8px 24px rgba(79,70,229,0.4); }
+    .mic-btn.active { background: linear-gradient(135deg, #EF4444, #DC2626); box-shadow: 0 0 30px rgba(239,68,68,0.6), 0 8px 24px rgba(239,68,68,0.4); transform: scale(1.08); }
+    .mic-hint { margin-top: 12px; font-size: 11px; color: #6B7280; letter-spacing: 1.5px; text-transform: uppercase; }
+
+    /* Offline Banner */
+    .offline-banner { background: rgba(234,179,8,0.12); border: 1px solid rgba(234,179,8,0.25); color: #FCD34D; font-size: 11px; text-align: center; padding: 6px; letter-spacing: 0.5px; position: relative; z-index: 2; display: none; flex-shrink: 0; }
+    .offline-banner.show { display: block; }
+
+    /* Tabs */
+    .tabs { display: flex; margin: 0 16px 12px; background: rgba(255,255,255,0.04); border-radius: 14px; padding: 4px; position: relative; z-index: 1; flex-shrink: 0; }
+    .tab-btn { flex: 1; padding: 9px 0; border: none; border-radius: 11px; cursor: pointer; background: transparent; color: #6B7280; font-size: 13px; font-weight: 400; transition: all 0.2s; text-transform: capitalize; letter-spacing: 0.3px; font-family: inherit; }
+    .tab-btn.active { background: rgba(124,58,237,0.7); color: #fff; font-weight: 700; }
+
+    /* Scrollable content */
+    .content { flex: 1; overflow-y: auto; padding: 0 16px 32px; position: relative; z-index: 1; -webkit-overflow-scrolling: touch; }
+    .tab-panel { display: none; }
+    .tab-panel.active { display: block; }
+
+    /* Section label */
+    .section-label { font-size: 11px; color: #6B7280; letter-spacing: 2px; text-transform: uppercase; margin-bottom: 10px; margin-top: 4px; }
+
+    /* Transaction item */
+    .tx-item { display: flex; align-items: center; gap: 12px; background: rgba(255,255,255,0.04); border: 1px solid rgba(255,255,255,0.06); border-radius: 16px; padding: 12px 14px; margin-bottom: 9px; transition: all 0.4s; }
+    .tx-item.new { background: rgba(139,92,246,0.15); border-color: rgba(139,92,246,0.4); transform: scale(1.02); }
+    .tx-icon { width: 42px; height: 42px; border-radius: 13px; display: flex; align-items: center; justify-content: center; font-size: 20px; flex-shrink: 0; }
+    .tx-info { flex: 1; min-width: 0; }
+    .tx-desc { font-size: 13px; font-weight: 600; margin-bottom: 2px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+    .tx-meta { font-size: 11px; color: #6B7280; }
+    .tx-amount { font-size: 15px; font-weight: 700; text-align: right; flex-shrink: 0; }
+    .tx-amount.income { color: #98D8C8; }
+    .tx-amount.expense { color: #F0EEF8; }
+    .tx-delete { background: none; border: none; color: #4B5563; cursor: pointer; font-size: 12px; display: block; margin-top: 2px; line-height: 1; font-family: inherit; }
+    .tx-delete-circle { width: 22px; height: 22px; border-radius: 7px; background: rgba(239,68,68,0.1); border: none; color: #EF4444; cursor: pointer; font-size: 11px; display: flex; align-items: center; justify-content: center; font-family: inherit; flex-shrink: 0; }
+
+    /* History header */
+    .history-header { display: flex; justify-content: space-between; align-items: center; margin-bottom: 10px; }
+    .clear-btn { background: rgba(239,68,68,0.1); border: 1px solid rgba(239,68,68,0.2); color: #EF4444; border-radius: 8px; padding: 4px 10px; font-size: 11px; cursor: pointer; font-family: inherit; }
+
+    /* Insights */
+    .cat-row { margin-bottom: 14px; }
+    .cat-header { display: flex; justify-content: space-between; margin-bottom: 7px; }
+    .cat-name { display: flex; align-items: center; gap: 7px; font-size: 13px; font-weight: 600; }
+    .cat-amount { font-size: 13px; font-weight: 700; }
+    .progress-track { height: 7px; background: rgba(255,255,255,0.07); border-radius: 99px; overflow: hidden; }
+    .progress-bar { height: 100%; border-radius: 99px; transition: width 0.8s ease; }
+    .cat-pct { font-size: 10px; color: #6B7280; text-align: right; margin-top: 3px; }
+
+    /* Info boxes */
+    .info-box { border-radius: 16px; padding: 14px 16px; margin-top: 10px; }
+    .info-box.purple { background: rgba(139,92,246,0.08); border: 1px solid rgba(139,92,246,0.2); }
+    .info-box.green { background: rgba(152,216,200,0.06); border: 1px solid rgba(152,216,200,0.15); }
+    .info-box-title { font-size: 12px; font-weight: 700; margin-bottom: 8px; }
+    .info-box.purple .info-box-title { color: #C4B5FD; }
+    .info-box.green .info-box-title { color: #98D8C8; }
+    .info-box-body { font-size: 11px; color: #9CA3AF; line-height: 1.7; }
+    .info-box.green .info-box-body { color: #6B7280; }
+    .tip-line { color: #A5B4FC; }
+
+    /* Empty state */
+    .empty { text-align: center; color: #6B7280; padding: 40px 0; font-size: 13px; }
+
+    /* Loading screen */
+    #loading { position: fixed; inset: 0; background: #0A0A0F; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 14px; z-index: 100; transition: opacity 0.4s; }
+    #loading.hidden { opacity: 0; pointer-events: none; }
+    #loading .load-icon { font-size: 44px; }
+    #loading .load-text { color: #C4B5FD; font-size: 15px; }
+
+    /* Install banner */
+    #install-banner { display: none; background: rgba(124,58,237,0.15); border: 1px solid rgba(124,58,237,0.3); border-radius: 14px; margin: 0 16px 10px; padding: 12px 14px; position: relative; z-index: 2; flex-shrink: 0; }
+    #install-banner.show { display: flex; align-items: center; gap: 10px; }
+    #install-banner .install-text { flex: 1; font-size: 12px; color: #C4B5FD; line-height: 1.4; }
+    #install-banner .install-btn { background: rgba(124,58,237,0.6); border: none; color: #fff; border-radius: 9px; padding: 7px 13px; font-size: 12px; font-weight: 700; cursor: pointer; white-space: nowrap; font-family: inherit; }
+    #install-banner .install-close { background: none; border: none; color: #6B7280; font-size: 16px; cursor: pointer; padding: 2px 4px; font-family: inherit; }
+  </style>
+</head>
+<body>
+<div id="loading">
+  <div class="load-icon">🎙️</div>
+  <div class="load-text">Loading your wallet…</div>
+</div>
+
+<div id="app">
+  <div class="orb orb1"></div>
+  <div class="orb orb2"></div>
+
+  <div class="offline-banner" id="offline-banner">⚡ You're offline — app works normally, AI features need internet</div>
+
+  <div class="header">
+    <div class="header-row">
+      <div>
+        <div class="header-label">My Wallet</div>
+        <div class="header-title">Expense Tracker</div>
+      </div>
+      <div style="display:flex;flex-direction:column;align-items:flex-end;gap:5px">
+        <div class="header-icon">🎙️</div>
+        <div class="save-badge hidden" id="save-badge"></div>
+      </div>
+    </div>
+  </div>
+
+  <div id="install-banner">
+    <div class="install-text">📲 Install as app for offline access & home screen shortcut</div>
+    <button class="install-btn" id="install-btn">Install</button>
+    <button class="install-close" id="install-close">✕</button>
+  </div>
+
+  <div class="balance-card">
+    <div class="balance-label">Net Balance</div>
+    <div class="balance-amount" id="balance-amount">+$0.00</div>
+    <div class="balance-row">
+      <div class="balance-box">
+        <div class="balance-box-label income-label">↑ INCOME</div>
+        <div class="balance-box-value" id="total-income">$0.00</div>
+      </div>
+      <div class="balance-box">
+        <div class="balance-box-label expense-label">↓ SPENT</div>
+        <div class="balance-box-value" id="total-expenses">$0.00</div>
+      </div>
+    </div>
+  </div>
+
+  <div class="voice-area">
+    <div class="ai-bubble" id="ai-bubble">Hold the mic and tell me about your expenses!</div>
+    <div class="mic-wrap" id="mic-wrap">
+      <button class="mic-btn idle" id="mic-btn">🎙️</button>
+    </div>
+    <div class="mic-hint" id="mic-hint">HOLD TO SPEAK</div>
+  </div>
+
+  <div class="tabs">
+    <button class="tab-btn active" data-tab="home">Home</button>
+    <button class="tab-btn" data-tab="history">History</button>
+    <button class="tab-btn" data-tab="insights">Insights</button>
+  </div>
+
+  <div class="content">
+    <div class="tab-panel active" id="tab-home">
+      <div class="section-label">Recent</div>
+      <div id="recent-list"></div>
+    </div>
+    <div class="tab-panel" id="tab-history">
+      <div class="history-header">
+        <div class="section-label" style="margin:0" id="history-count">All (0)</div>
+        <button class="clear-btn" id="clear-btn">Clear All</button>
+      </div>
+      <div id="history-list"></div>
+    </div>
+    <div class="tab-panel" id="tab-insights">
+      <div class="section-label">Spending by Category</div>
+      <div id="insights-list"></div>
+      <div class="info-box purple" style="margin-top:12px">
+        <div class="info-box-title">💡 Voice Tips</div>
+        <div class="info-box-body">
+          Try saying:<br>
+          <span class="tip-line">"Spent 15 on lunch"</span><br>
+          <span class="tip-line">"Paid 50 for groceries"</span><br>
+          <span class="tip-line">"Got paid 2000 salary"</span><br>
+          <span class="tip-line">"How much did I spend?"</span>
+        </div>
+      </div>
+      <div class="info-box green">
+        <div class="info-box-title">☁️ Auto-Save + Offline</div>
+        <div class="info-box-body">Transactions are saved to your device and work fully offline. AI features need internet.</div>
+      </div>
+    </div>
+  </div>
+</div>
+
+<script>
+const STORAGE_KEY = 'voice-expense-v1';
+const CATEGORIES = {
+  food:          { label: 'Food & Dining',    icon: '🍜', color: '#FF6B6B' },
+  transport:     { label: 'Transport',         icon: '🚗', color: '#4ECDC4' },
+  shopping:      { label: 'Shopping',          icon: '🛍️', color: '#FFE66D' },
+  health:        { label: 'Health',            icon: '💊', color: '#95E1D3' },
+  entertainment: { label: 'Entertainment',     icon: '🎬', color: '#F38181' },
+  bills:         { label: 'Bills',             icon: '📄', color: '#A8D8EA' },
+  income:        { label: 'Income',            icon: '💰', color: '#98D8C8' },
+  other:         { label: 'Other',             icon: '📦', color: '#C9B1FF' },
+};
+
+let transactions = [];
+let isListening = false;
+let isProcessing = false;
+let addedId = null;
+let deferredPrompt = null;
+
+// ── Storage ──────────────────────────────────────────────
+function saveTransactions() {
+  try {
+    localStorage.setItem(STORAGE_KEY, JSON.stringify(transactions));
+    showSaveBadge('saved');
+  } catch(e) { showSaveBadge('error'); }
+}
+
+function loadTransactions() {
+  try {
+    const raw = localStorage.getItem(STORAGE_KEY);
+    if (raw) {
+      const parsed = JSON.parse(raw);
+      transactions = parsed.map(t => ({ ...t, date: new Date(t.date) }));
+      return true;
+    }
+  } catch(e) {}
+  return false;
+}
+
+// ── Save badge ────────────────────────────────────────────
+let saveBadgeTimer = null;
+function showSaveBadge(state) {
+  const el = document.getElementById('save-badge');
+  el.className = 'save-badge ' + state;
+  el.textContent = state === 'saving' ? '💾 Saving…' : state === 'saved' ? '✓ Saved' : '⚠ Save failed';
+  clearTimeout(saveBadgeTimer);
+  saveBadgeTimer = setTimeout(() => { el.className = 'save-badge hidden'; }, 2000);
+}
+
+// ── Offline detection ─────────────────────────────────────
+function updateOnline() {
+  const banner = document.getElementById('offline-banner');
+  banner.classList.toggle('show', !navigator.onLine);
+}
+window.addEventListener('online', updateOnline);
+window.addEventListener('offline', updateOnline);
+
+// ── Install PWA ───────────────────────────────────────────
+window.addEventListener('beforeinstallprompt', (e) => {
+  e.preventDefault();
+  deferredPrompt = e;
+  document.getElementById('install-banner').classList.add('show');
+});
+document.getElementById('install-btn').addEventListener('click', async () => {
+  if (!deferredPrompt) return;
+  deferredPrompt.prompt();
+  const { outcome } = await deferredPrompt.userChoice;
+  deferredPrompt = null;
+  document.getElementById('install-banner').classList.remove('show');
+});
+document.getElementById('install-close').addEventListener('click', () => {
+  document.getElementById('install-banner').classList.remove('show');
+});
+window.addEventListener('appinstalled', () => {
+  document.getElementById('install-banner').classList.remove('show');
+});
+
+// ── Tabs ──────────────────────────────────────────────────
+document.querySelectorAll('.tab-btn').forEach(btn => {
+  btn.addEventListener('click', () => {
+    document.querySelectorAll('.tab-btn').forEach(b => b.classList.remove('active'));
+    document.querySelectorAll('.tab-panel').forEach(p => p.classList.remove('active'));
+    btn.classList.add('active');
+    document.getElementById('tab-' + btn.dataset.tab).classList.add('active');
+    renderAll();
+  });
+});
+
+// ── Rendering ─────────────────────────────────────────────
+function formatDate(date) {
+  const diff = (new Date() - date) / 1000;
+  if (diff < 3600) return Math.floor(diff / 60) + 'm ago';
+  if (diff < 86400) return Math.floor(diff / 3600) + 'h ago';
+  return date.toLocaleDateString('en-US', { month: 'short', day: 'numeric' });
+}
+
+function txHTML(t, showDeleteCircle = false) {
+  const cat = CATEGORIES[t.category] || CATEGORIES.other;
+  const isNew = t.id === addedId;
+  const amtClass = t.type === 'income' ? 'income' : 'expense';
+  const sign = t.type === 'income' ? '+' : '-';
+  return `
+    <div class="tx-item${isNew ? ' new' : ''}" id="tx-${t.id}">
+      <div class="tx-icon" style="background:${cat.color}20">${cat.icon}</div>
+      <div class="tx-info">
+        <div class="tx-desc">${t.description}</div>
+        <div class="tx-meta">${cat.label} · ${formatDate(t.date)}</div>
+      </div>
+      <div style="display:flex;flex-direction:column;align-items:flex-end;gap:4px">
+        <div class="tx-amount ${amtClass}">${sign}$${Number(t.amount).toFixed(2)}</div>
+        ${showDeleteCircle
+          ? `<button class="tx-delete-circle" onclick="deleteTx(${t.id})">✕</button>`
+          : `<button class="tx-delete" onclick="deleteTx(${t.id})">✕</button>`}
+      </div>
+    </div>`;
+}
+
+function renderAll() {
+  // Balance
+  const income = transactions.filter(t => t.type === 'income').reduce((s, t) => s + t.amount, 0);
+  const expenses = transactions.filter(t => t.type === 'expense').reduce((s, t) => s + t.amount, 0);
+  const balance = income - expenses;
+  const balEl = document.getElementById('balance-amount');
+  balEl.textContent = (balance >= 0 ? '+' : '-') + '$' + Math.abs(balance).toFixed(2);
+  balEl.className = 'balance-amount ' + (balance >= 0 ? 'positive' : 'negative');
+  document.getElementById('total-income').textContent = '$' + income.toFixed(2);
+  document.getElementById('total-expenses').textContent = '$' + expenses.toFixed(2);
+
+  // Recent
+  const recent = transactions.slice(0, 5);
+  const recentEl = document.getElementById('recent-list');
+  recentEl.innerHTML = recent.length === 0
+    ? '<div class="empty">No transactions yet. Use the mic to add one!</div>'
+    : recent.map(t => txHTML(t, false)).join('');
+
+  // History
+  document.getElementById('history-count').textContent = `All (${transactions.length})`;
+  const histEl = document.getElementById('history-list');
+  histEl.innerHTML = transactions.length === 0
+    ? '<div class="empty">No transactions yet.</div>'
+    : transactions.map(t => txHTML(t, true)).join('');
+
+  // Insights
+  const catTotals = {};
+  transactions.filter(t => t.type === 'expense').forEach(t => {
+    catTotals[t.category] = (catTotals[t.category] || 0) + t.amount;
+  });
+  const sorted = Object.entries(catTotals).sort((a, b) => b[1] - a[1]).slice(0, 5);
+  const insEl = document.getElementById('insights-list');
+  if (sorted.length === 0) {
+    insEl.innerHTML = '<div class="empty">No expense data yet. Start tracking!</div>';
+  } else {
+    insEl.innerHTML = sorted.map(([cat, amt]) => {
+      const catInfo = CATEGORIES[cat] || CATEGORIES.other;
+      const pct = expenses > 0 ? (amt / expenses * 100) : 0;
+      return `
+        <div class="cat-row">
+          <div class="cat-header">
+            <div class="cat-name"><span>${catInfo.icon}</span><span>${catInfo.label}</span></div>
+            <div class="cat-amount">$${amt.toFixed(2)}</div>
+          </div>
+          <div class="progress-track">
+            <div class="progress-bar" style="width:${pct}%;background:${catInfo.color}"></div>
+          </div>
+          <div class="cat-pct">${pct.toFixed(1)}% of total</div>
+        </div>`;
+    }).join('');
+  }
+}
+
+function deleteTx(id) {
+  transactions = transactions.filter(t => t.id !== id);
+  saveTransactions();
+  renderAll();
+}
+
+document.getElementById('clear-btn').addEventListener('click', () => {
+  if (!confirm('Clear all transactions? This cannot be undone.')) return;
+  transactions = [];
+  saveTransactions();
+  renderAll();
+});
+
+// ── Claude AI ─────────────────────────────────────────────
+async function callClaude(transcript) {
+  if (!navigator.onLine) return { action: 'chat', transaction: null, message: "You're offline! Transaction saved locally when you add manually." };
+  const summary = transactions.slice(-5).map(t =>
+    `${t.type === 'income' ? '+' : '-'}$${t.amount} (${t.category}): ${t.description}`
+  ).join('\n');
+
+  const resp = await fetch('https://api.anthropic.com/v1/messages', {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({
+      model: 'claude-sonnet-4-20250514',
+      max_tokens: 1000,
+      system: `You are a smart expense tracking assistant. Parse voice input to extract transactions and provide financial insights.
+Always respond in this exact JSON format:
+{"action":"add_transaction"|"query"|"chat","transaction":{"amount":number,"category":string,"description":string,"type":"expense"|"income"}|null,"message":"friendly response string"}
+Categories: food, transport, shopping, health, entertainment, bills, income, other.
+Be concise and friendly.`,
+      messages: [{ role: 'user', content: `Recent:\n${summary || 'None'}\n\nUser said: "${transcript}"` }]
+    })
+  });
+  const data = await resp.json();
+  const text = (data.content || []).map(c => c.text || '').join('');
+  try { return JSON.parse(text.replace(/```json|```/g, '').trim()); }
+  catch { return { action: 'chat', transaction: null, message: text }; }
+}
+
+// ── Speech ────────────────────────────────────────────────
+const synth = window.speechSynthesis;
+function speak(text) {
+  if (!synth) return;
+  synth.cancel();
+  const u = new SpeechSynthesisUtterance(text);
+  u.rate = 1.05; u.pitch = 1;
+  synth.speak(u);
+}
+
+function setAiMessage(msg) { document.getElementById('ai-bubble').textContent = msg; }
+function setMicActive(active) {
+  const btn = document.getElementById('mic-btn');
+  const wrap = document.getElementById('mic-wrap');
+  const hint = document.getElementById('mic-hint');
+  btn.className = 'mic-btn ' + (active ? 'active' : 'idle');
+  btn.textContent = active ? '⏹' : '🎙️';
+  hint.textContent = active ? 'RELEASE TO PROCESS' : 'HOLD TO SPEAK';
+  // pulse rings
+  wrap.querySelectorAll('.pulse-ring').forEach(r => r.remove());
+  if (active) {
+    [1,2,3].forEach(i => {
+      const ring = document.createElement('div');
+      ring.className = 'pulse-ring';
+      const s = 80 + i * 28;
+      ring.style.cssText = `width:${s}px;height:${s}px;border-color:rgba(139,92,246,${0.4 - i*0.12});animation-duration:${0.8+i*0.3}s;animation-delay:${i*0.15}s`;
+      wrap.insertBefore(ring, btn);
+    });
+  }
+}
+
+let recognition = null;
+let lastTranscript = '';
+
+function startListening() {
+  if (isListening || isProcessing) return;
+  const SR = window.SpeechRecognition || window.webkitSpeechRecognition;
+  if (!SR) { setAiMessage('Voice not supported. Try Chrome on Android!'); return; }
+
+  recognition = new SR();
+  recognition.continuous = false;
+  recognition.interimResults = true;
+  recognition.lang = 'en-US';
+  lastTranscript = '';
+
+  recognition.onstart = () => { isListening = true; setMicActive(true); setAiMessage('Listening…'); };
+  recognition.onresult = (e) => {
+    const t = Array.from(e.results).map(r => r[0].transcript).join('');
+    lastTranscript = t;
+    setAiMessage(`"${t}"`);
+  };
+  recognition.onend = async () => {
+    isListening = false;
+    setMicActive(false);
+    if (lastTranscript.trim().length > 2) {
+      isProcessing = true;
+      setAiMessage('🧠 Thinking…');
+      try {
+        const result = await callClaude(lastTranscript);
+        setAiMessage(result.message);
+        speak(result.message);
+        if (result.action === 'add_transaction' && result.transaction?.amount) {
+          const newTx = {
+            id: Date.now(),
+            amount: result.transaction.amount,
+            category: result.transaction.category || 'other',
+            description: result.transaction.description || lastTranscript,
+            type: result.transaction.type || 'expense',
+            date: new Date()
+          };
+          transactions.unshift(newTx);
+          addedId = newTx.id;
+          saveTransactions();
+          renderAll();
+          setTimeout(() => { addedId = null; renderAll(); }, 2000);
+        }
+      } catch(e) {
+        setAiMessage("Couldn't reach AI. Check internet and try again.");
+      }
+      isProcessing = false;
+    } else {
+      setAiMessage('Hold the mic and tell me about your expenses!');
+    }
+  };
+  recognition.onerror = () => { isListening = false; setMicActive(false); setAiMessage('Microphone error. Try again.'); };
+  recognition.start();
+}
+
+function stopListening() {
+  if (recognition && isListening) recognition.stop();
+}
+
+const micBtn = document.getElementById('mic-btn');
+micBtn.addEventListener('mousedown', startListening);
+micBtn.addEventListener('mouseup', stopListening);
+micBtn.addEventListener('touchstart', (e) => { e.preventDefault(); startListening(); }, { passive: false });
+micBtn.addEventListener('touchend', (e) => { e.preventDefault(); stopListening(); }, { passive: false });
+
+// ── Init ──────────────────────────────────────────────────
+function init() {
+  const hadData = loadTransactions();
+  if (!hadData) {
+    transactions = [
+      { id: 1, amount: 12.50, category: 'food', description: 'Morning coffee & croissant', type: 'expense', date: new Date(Date.now() - 86400000*2) },
+      { id: 2, amount: 2500, category: 'income', description: 'Monthly salary', type: 'income', date: new Date(Date.now() - 86400000) },
+      { id: 3, amount: 45, category: 'transport', description: 'Weekly bus pass', type: 'expense', date: new Date(Date.now() - 3600000*5) },
+    ];
+  }
+  renderAll();
+  updateOnline();
+  if (hadData) setAiMessage(`Welcome back! ${transactions.length} transaction${transactions.length !== 1 ? 's' : ''} loaded.`);
+
+  const loading = document.getElementById('loading');
+  loading.classList.add('hidden');
+  setTimeout(() => loading.remove(), 500);
+}
+
+// ── Service Worker ────────────────────────────────────────
+if ('serviceWorker' in navigator) {
+  navigator.serviceWorker.register('sw.js').catch(() => {});
+}
+
+init();
+</script>
+</body>
+</html>
